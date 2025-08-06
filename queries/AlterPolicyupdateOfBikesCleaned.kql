@@ -1,0 +1,22 @@
+Bikes
+//selects only the data from Bikes that arrived after the last ingestion, avoiding duplications.
+| where ingestion_time() > Cut
+//maintains the cleaning logic via mapping.
+| extend NeighbourhoodOriginal = trim(" ", Neighbourhood)
+//applies name correction with intelligent fallback
+| join kind=leftouter NeighbourhoodFixes on $left.NeighbourhoodOriginal == $right.Original
+| extend NeighbourhoodCleaned = coalesce(Corrigido, NeighbourhoodOriginal)
+
+
+.alter table BikesCleaned policy update
+```
+[
+    {
+        "IsEnabled": true,
+        "Source": "Bikes",
+        "Query": "Bikes | extend NeighbourhoodOriginal = trim(\" \", Neighbourhood) | join kind=leftouter (datatable(Original:string, Corrigido:string)[\"St.John's Wood\", \"St. John's Wood\", \" St. John's Wood\", \"St. John's Wood\"]) on $left.NeighbourhoodOriginal == $right.Original | extend NeighbourhoodCleaned = coalesce(Corrigido, NeighbourhoodOriginal)",
+        "IsTransactional": false,
+        
+    }
+]
+```

@@ -1,0 +1,11 @@
+.create-or-alter function CleanNeighbourhood() {
+    let NeighbourhoodFixes = datatable(Original:string, Corrigido:string)
+    [
+        "St.John's Wood", "St. John's Wood",
+        " St. John's Wood", "St. John's Wood"
+    ];
+    Bikes
+    | extend NeighbourhoodOriginal = trim(" ", Neighbourhood)
+    | join kind=leftouter NeighbourhoodFixes on $left.NeighbourhoodOriginal == $right.Original
+    | extend NeighbourhoodCleaned = coalesce(Corrigido, NeighbourhoodOriginal)
+}

@@ -1,0 +1,42 @@
+// Queries Records Status Visual
+
+
+//Visual: Table ou Stat - Visual: View Last Records
+Bikes
+| where ingestion_time() > ago(30m)
+| summarize TotalRecentes = count()
+
+
+
+// Visual: View Last Day Total Records
+BikesCleaned
+| where ingestion_time() >= startofday(ago(1d)) and ingestion_time() < startofday(now())
+| summarize TotalDiaAnterior = count()
+
+
+
+//Visual View 7-day Moving Average
+BikesCleaned
+| where ingestion_time() > ago(7d)
+| summarize RegistrosPorDia = count() by Dia = startofday(ingestion_time())
+| summarize MediaMovel7Dias = round(avg(RegistrosPorDia),0)
+
+
+
+// Visual Total Records By Time and Day
+Bikes
+| summarize TotalByTimeIngestion = count() by bin(ingestion_time(), 1h)
+| order by ingestion_time()
+
+
+// Visual: View Total Records By Neighbourhood
+BikesCleaned
+| summarize Total = tolong(count()) by NeighbourhoodCleaned = trim(" ", NeighbourhoodCleaned)
+| sort by NeighbourhoodCleaned asc
+
+// View Records Bu Neighbourhood - Top 10
+BikesCleaned
+| summarize TotalByNeighbourhood = count() by NeighbourhoodCleaned
+| top 10 by TotalByNeighbourhood
+
+

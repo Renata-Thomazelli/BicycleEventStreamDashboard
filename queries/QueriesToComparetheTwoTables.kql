@@ -1,0 +1,92 @@
+Bikes
+| summarize TotalBikes = count()
+
+BikesCleaned
+| summarize TotalBikesCleaned = count()
+
+// Checking the difference between Bikes and TotalCleaned bikes lines.
+let TotalBikes = toscalar(Bikes | summarize count());
+let TotalCleaned = toscalar(BikesCleaned | summarize count());
+print Diferenca = TotalBikes - TotalCleaned
+
+// We realized the we have 366 lines that ware ingested in Bikes table between the append and I updated the policy
+
+// Checking if the new policy is working correctly
+BikesCleaned
+| summarize UltimoRegistro = max(ingestion_time())
+
+// Checking the difference between max times
+let Corte = toscalar(
+    BikesCleaned
+    | summarize max(ingestion_time())
+);
+Bikes
+| where ingestion_time() > Corte
+| summarize NovosRegistros = count()
+
+// Now I need to fill the hole that were created between I append the new datas and I updated the policy
+// I know that the hole is between day 2 and day 3 of July
+
+//Let's look for the last record from July 2nd
+BikesCleaned
+| where ingestion_time() between (datetime(2025-07-02T00:00:00Z) .. datetime(2025-07-02T23:59:59Z))
+| summarize UltimoRegistroDia2 = max(ingestion_time())
+
+//Let's look for the first record from July 3rd, I mean the append moment
+BikesCleaned
+| where ingestion_time() between (datetime(2025-07-03T00:00:00Z) .. datetime(2025-07-03T23:59:59Z))
+| summarize PrimeiroRegistroDia3 = min(ingestion_time())
+
+
+//Find the first record after the append time
+BikesCleaned
+| where ingestion_time() > datetime(2025-07-03T09:46:12.5575924Z)
+| summarize PrimeiroRegistroDepoisDoAppend = min(ingestion_time())
+
+
+//Here we find our 366 records
+Bikes
+| where ingestion_time() > datetime(2025-07-03T09:46:12.5575924Z)
+      and ingestion_time() < datetime(2025-07-03T09:55:38.8684679Z)
+| count
+
+
+
+// Including the pending rowns
+.set-or-append BikesCleaned <|
+
+let CorteInferior = datetime(2025-07-03T09:46:12.5575924Z);
+let CorteSuperior = datetime(2025-07-03T09:55:38.8684679Z);
+
+let NeighbourhoodFixes = datatable(Original:string, Corrigido:string)
+[
+    "St.John's Wood", "St. John's Wood",
+    " St. John's Wood", "St. John's Wood"
+];
+
+Bikes
+| where ingestion_time() > CorteInferior and ingestion_time() < CorteSuperior
+| extend NeighbourhoodOriginal = trim(" ", Neighbourhood)
+| join kind=leftouter NeighbourhoodFixes on $left.NeighbourhoodOriginal == $right.Original
+| extend NeighbourhoodCleaned = coalesce(Corrigido, NeighbourhoodOriginal)
+
+
+// Let see if we still have differences
+let TotalBikes = toscalar(Bikes | summarize count());
+let TotalCleaned = toscalar(BikesCleaned | summarize count());
+print Diferenca = TotalBikes - TotalCleaned
+
+
+
+//Comparando última ingestão das tabelas
+let BikesUltimoUpdate = Bikes 
+| summarize UltimaIngestaoBikes = max(ingestion_time()) 
+| extend Chave = 1;
+
+let BikesCleanedUltimoUpdate = BikesCleaned 
+| summarize UltimaIngestaoCleaned = max(ingestion_time()) 
+| extend Chave = 1;
+
+BikesUltimoUpdate
+| join kind=inner (BikesCleanedUltimoUpdate) on Chave
+| extend DiferencaMinutos = datetime_diff("minute", UltimaIngestaoBikes, UltimaIngestaoCleaned)

@@ -1,0 +1,19 @@
+# Arquivos de sistema
+.DS_Store
+Thumbs.db
+
+# Pastas temporárias
+__pycache__/
+.ipynb_checkpoints/
+*.log
+
+# Arquivos de backup
+*.bak
+*.tmp
+
+# Arquivos ocultos
+*.swp
+
+# Arquivos de video
+Videos/
+DocumentosDeOrientacao/

@@ -1,0 +1,88 @@
+//Queries Bikes docks Status in London Visual
+
+//Visual: View Total Neighbourhoods Monitored
+// total Neighbourhoods
+BikesCleaned
+| summarize TotalNeighbourhoods = dcount(NeighbourhoodCleaned)
+
+//View:Total Bikes Point Monitored
+// Total Bike points
+BikesCleaned
+| summarize TotalBikePoints = dcount(BikepointID)
+
+//View Total Bikes Monitored
+ConsolidatedTotalBikes
+| summarize TotalDocksSomados = sum(total_bikes)
+
+// View Empty Docs versus No Empty Docs
+//Visual: Stacked bar chart  --  Distribuição por bairro – Docas vazias vs ocupadas
+BikesCleaned
+| where ingestion_time() between (ago(30m) .. now())
+| summarize UltimaLeitura = arg_max(ingestion_time(), *) by NeighbourhoodCleaned
+| project NeighbourhoodCleaned, No_Bikes, No_Empty_Docks
+| order by NeighbourhoodCleaned asc
+
+
+//View Total Docs Point by Neighbourhood
+BikesCleaned
+| summarize TotalBikePoints = dcount(BikepointID) by NeighbourhoodCleaned = trim(" ", NeighbourhoodCleaned)
+| sort by NeighbourhoodCleaned asc
+
+
+// View Docks Most Frequently full
+//Which Docks were most frequently full or empty throughout the month
+BikesCleaned
+| join kind=inner (ConsolidatedTotalBikes) on BikepointID
+| summarize 
+    TotalFullDays = countif(No_Empty_Docks == total_bikes),
+    TotalNoBikesDays = countif(No_Bikes == total_bikes),
+    TotalRecords = count()
+    by NeighbourhoodCleaned, Latitude, Longitude, BikepointID
+| extend PercentFull = round(todouble(TotalFullDays) / TotalRecords * 100, 0),
+         PercentNoBikes = round(todouble(TotalNoBikesDays) / TotalRecords * 100, 0)
+| where PercentFull > 0 
+| sort by NeighbourhoodCleaned asc 
+| project NeighbourhoodCleaned,BikepointID, Latitude, Longitude, PercentFull
+
+
+// Total Docks Points Full over 50% of the period monitored
+BikesCleaned
+| join kind=inner (ConsolidatedTotalBikes) on BikepointID
+| summarize 
+    TotalFullDays = countif(No_Empty_Docks == total_bikes),
+    TotalRecords = count()
+    by BikepointID, NeighbourhoodCleaned, total_bikes
+| extend PercentFull = round(todouble(TotalFullDays) / TotalRecords * 100, 0)
+| where PercentFull >= 50
+| summarize 
+    TotalBikesEnvolvidas = sum(toint(total_bikes))
+    by NeighbourhoodCleaned, BikepointID
+
+//Docs Most Frequently Empty
+//Which Docks were most frequently full or empty throughout the month
+BikesCleaned
+| join kind=inner (ConsolidatedTotalBikes) on BikepointID
+| summarize 
+    TotalFullDays = countif(No_Empty_Docks == total_bikes),
+    TotalNoBikesDays = countif(No_Bikes == total_bikes),
+    TotalRecords = count()
+    by NeighbourhoodCleaned, Latitude, Longitude, BikepointID
+| extend PercentFull = round(todouble(TotalFullDays) / TotalRecords * 100, 0),
+         PercentNoBikes = round(todouble(TotalNoBikesDays) / TotalRecords * 100, 0)
+| where PercentNoBikes > 0 
+| sort by NeighbourhoodCleaned asc 
+| project NeighbourhoodCleaned,BikepointID, Latitude, Longitude, PercentNoBikes
+
+//Total Bikes Point Empty over 30% of the period monitored
+// Total bikes point Empty over them 30% of the time by neighbourhood and bikepointid
+BikesCleaned
+| join kind=inner (ConsolidatedTotalBikes) on BikepointID
+| summarize 
+    TotalEmptyDays = countif(No_Bikes == total_bikes),
+    TotalRecords = count()
+    by BikepointID, NeighbourhoodCleaned, total_bikes
+| extend PercentEmpty = round(todouble(TotalEmptyDays) / TotalRecords * 100, 0)
+| where PercentEmpty >= 30
+| summarize 
+    TotalBikesEnvolvidas = sum(toint(total_bikes))
+    by NeighbourhoodCleaned, BikepointID

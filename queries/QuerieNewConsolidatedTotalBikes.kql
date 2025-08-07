@@ -1,0 +1,3 @@
+.set-or-replace ConsolidatedTotalBikes <|
+BikesCleaned
+| summarize total_bikes = max(No_Bikes + No_Empty_Docks) by BikepointID
